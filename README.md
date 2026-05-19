@@ -109,6 +109,46 @@ Expected outputs include:
 
 The external camera example references the left robot base because `--robot left` was used during external capture. Use `--robot right` if the calibration board is attached to the right robot.
 
+## Automatic Validation
+
+Validation is automatic and uses Flexiv RDK to move the robot through
+`validation.left_waypoints` or `validation.right_waypoints`. These validation
+poses should be collision-free and different from the calibration capture poses.
+
+For each waypoint, the validator:
+
+1. commands the robot with RDK primitive motion
+2. captures a RealSense D435 image
+3. detects the calibration target
+4. reads the fresh robot TCP pose
+5. computes translation and rotation residuals against the solved transform
+6. writes `validation_report.json`
+
+```bash
+uv run flexiv-calib-validate \
+  --config configs/calibration.local.yaml \
+  --camera left_wrist \
+  --mode eye-in-hand \
+  --fail-on-error
+
+uv run flexiv-calib-validate \
+  --config configs/calibration.local.yaml \
+  --camera external \
+  --mode external \
+  --robot left \
+  --fail-on-error
+```
+
+The pass/fail thresholds are configured in:
+
+```yaml
+validation:
+  max_mean_translation_error_m: 0.01
+  max_mean_rotation_error_deg: 2.0
+```
+
+Use `scripts/validate_all.sh` after filling the validation waypoints.
+
 ## World/Base Transforms
 
 RDP v6 also requires:
@@ -155,6 +195,7 @@ The right-base external-camera transform is derived from `external_camera_to_lef
 ## Quality Checks
 
 - Mean reprojection error should usually be below 1 px for a good printed target and well-focused D435 color stream.
+- Automatic validation mean translation and rotation errors should stay below the thresholds in `validation`.
 - Use at least 15 accepted samples; 20-30 is better.
 - For wrist cameras, keep the fixed target visible from strongly different robot wrist orientations.
 - For the external camera, keep the board rigidly attached to the TCP and visible over the useful task workspace.

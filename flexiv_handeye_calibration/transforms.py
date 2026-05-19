@@ -43,6 +43,14 @@ def compose(*transforms: Iterable[Iterable[float]]) -> np.ndarray:
     return result
 
 
+def rotation_angle_rad(rotation: Iterable[Iterable[float]]) -> float:
+    rotation = np.asarray(rotation, dtype=float)
+    if rotation.shape != (3, 3):
+        raise ValueError(f"Expected a 3x3 rotation matrix, got {rotation.shape}")
+    cos_angle = (np.trace(rotation) - 1.0) / 2.0
+    return float(np.arccos(np.clip(cos_angle, -1.0, 1.0)))
+
+
 def quat_xyzw_to_matrix(quat_xyzw: Iterable[float]) -> np.ndarray:
     x, y, z, w = np.asarray(quat_xyzw, dtype=float)
     norm = np.linalg.norm([x, y, z, w])

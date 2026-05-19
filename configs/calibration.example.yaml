@@ -76,6 +76,17 @@ capture:
   left_waypoints: []
   right_waypoints: []
 
+validation:
+  output_dir: data/validation
+  settle_time_s: 0.5
+  max_linear_vel: 0.04
+  max_mean_translation_error_m: 0.01
+  max_mean_rotation_error_deg: 2.0
+  # TODO: Replace with collision-free waypoints that are distinct from capture.
+  # Each pose is [x, y, z, qx, qy, qz, qw] in robot base frame.
+  left_waypoints: []
+  right_waypoints: []
+
 outputs:
   calibration_dir: data/calibration
   rdp_dir: data/calibration/rdp

@@ -25,6 +25,7 @@ flexiv-calib-capture = "flexiv_handeye_calibration.capture_dataset:main"
 flexiv-calib-solve = "flexiv_handeye_calibration.solve_calibration:main"
 flexiv-calib-export-rdp = "flexiv_handeye_calibration.export_rdp:main"
 flexiv-calib-write-transform = "flexiv_handeye_calibration.write_transform:main"
+flexiv-calib-validate = "flexiv_handeye_calibration.validate_calibration:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
