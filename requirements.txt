@@ -1,0 +1,5 @@
+numpy>=1.23
+opencv-contrib-python>=4.8
+PyYAML>=6.0
+pyrealsense2>=2.54
+

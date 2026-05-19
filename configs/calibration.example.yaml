@@ -1,0 +1,89 @@
+# Copy this file to configs/calibration.local.yaml and fill in the TODOs.
+#
+# Frame convention:
+#   A_to_B_transform.json maps 3D points expressed in frame A into frame B.
+#   All solved outputs include both directions where useful.
+
+robots:
+  left:
+    model: rizon4s
+    serial_number: TODO_LEFT_RIZON4S_SERIAL
+    # RDK 1.9 connects by robot serial number, e.g. Rizon4s-123456.
+    # IP fields are kept only as lab/network notes.
+    local_ip: 192.168.2.104
+    robot_ip: 192.168.2.100
+    tcp_frame: left_robot_tcp
+    base_frame: left_robot_base
+    # Optional tool transform if the robot state reports flange instead of TCP.
+    flange_to_tcp:
+      translation_m: [0.0, 0.0, 0.0]
+      quaternion_xyzw: [0.0, 0.0, 0.0, 1.0]
+  right:
+    model: rizon4s
+    serial_number: TODO_RIGHT_RIZON4S_SERIAL
+    # RDK 1.9 connects by robot serial number, e.g. Rizon4s-654321.
+    # IP fields are kept only as lab/network notes.
+    local_ip: 192.168.3.104
+    robot_ip: 192.168.3.100
+    tcp_frame: right_robot_tcp
+    base_frame: right_robot_base
+    flange_to_tcp:
+      translation_m: [0.0, 0.0, 0.0]
+      quaternion_xyzw: [0.0, 0.0, 0.0, 1.0]
+
+cameras:
+  left_wrist:
+    type: realsense_d435
+    serial_number: TODO_LEFT_WRIST_D435_SERIAL
+    color_resolution: [1280, 720]
+    fps: 30
+    frame: left_wrist_camera
+    mounted_on_robot: left
+  right_wrist:
+    type: realsense_d435
+    serial_number: TODO_RIGHT_WRIST_D435_SERIAL
+    color_resolution: [1280, 720]
+    fps: 30
+    frame: right_wrist_camera
+    mounted_on_robot: right
+  external:
+    type: realsense_d435
+    serial_number: TODO_EXTERNAL_D435_SERIAL
+    color_resolution: [1280, 720]
+    fps: 30
+    frame: external_camera
+    mounted_on_robot: null
+
+calibration_target:
+  # charuco is recommended because it is robust to partial views.
+  type: charuco
+  squares_x: 7
+  squares_y: 5
+  square_length_m: 0.035
+  marker_length_m: 0.026
+  aruco_dictionary: DICT_4X4_50
+  # If using a plain chessboard instead, set type: chessboard and fill:
+  chessboard_inner_corners: [9, 6]
+  chessboard_square_size_m: 0.025
+
+capture:
+  output_dir: data/captures
+  min_samples_per_camera: 20
+  settle_time_s: 0.5
+  # TODO: Replace with collision-free calibration waypoints for each robot.
+  # Each pose is [x, y, z, qx, qy, qz, qw] in robot base frame.
+  # These are only used when flexiv-calib-capture is called with --use-waypoints.
+  left_waypoints: []
+  right_waypoints: []
+
+outputs:
+  calibration_dir: data/calibration
+  rdp_dir: data/calibration/rdp
+
+rdp_v6_required_items:
+  - data/calibration/world/world_to_left_robot_base_transform.json
+  - data/calibration/world/world_to_right_robot_base_transform.json
+  - data/calibration/left_wrist/left_wrist_camera_to_left_robot_tcp_transform.json
+  - data/calibration/external/external_camera_to_left_robot_base_transform.json
+  # external_camera_to_right_robot_base_transform.json is derived during export
+  # from external->left_base and both world->base transforms.

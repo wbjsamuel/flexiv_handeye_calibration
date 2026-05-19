@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flexiv-handeye-calibration"
+version = "0.1.0"
+description = "Hand-eye and external camera calibration tools for Flexiv Rizon4s + Intel RealSense D435."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+  "numpy>=1.23",
+  "opencv-contrib-python>=4.8",
+  "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+hardware = [
+  "pyrealsense2>=2.54",
+  "flexivrdk>=1.9,<2",
+]
+
+[project.scripts]
+flexiv-calib-capture = "flexiv_handeye_calibration.capture_dataset:main"
+flexiv-calib-solve = "flexiv_handeye_calibration.solve_calibration:main"
+flexiv-calib-export-rdp = "flexiv_handeye_calibration.export_rdp:main"
+flexiv-calib-write-transform = "flexiv_handeye_calibration.write_transform:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["flexiv_handeye_calibration*"]
