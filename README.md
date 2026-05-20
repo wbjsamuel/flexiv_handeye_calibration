@@ -68,27 +68,28 @@ Mount the board rigidly for each capture:
 
 ## Capture
 
-Use at least 20 diverse poses per camera. Rotate the wrist/TCP across roll, pitch, yaw, and translate over the workspace. Avoid nearly identical views.
+Teach one safe `robots.<left|right>.origin_pose` per robot, then tune the
+relative motion recipes under `capture.relative_movements`. The capture command
+generates absolute TCP poses as `origin_pose * relative_delta`, moves the robot
+with Flexiv RDK 1.9, captures images, and records the robot TCP pose.
 
 ```bash
-uv run flexiv-calib-capture --config configs/calibration.local.yaml --camera left_wrist --samples 25
-uv run flexiv-calib-capture --config configs/calibration.local.yaml --camera right_wrist --samples 25
-uv run flexiv-calib-capture --config configs/calibration.local.yaml --camera external --robot left --samples 25
+uv run flexiv-calib-capture --config configs/calibration.local.yaml --camera left_wrist
+uv run flexiv-calib-capture --config configs/calibration.local.yaml --camera right_wrist
+uv run flexiv-calib-capture --config configs/calibration.local.yaml --camera external --robot left
 ```
 
 The capture command saves color images and `samples.json` under `data/captures/<camera>/`.
 
-By default, capture is manual: the script reads the RDK robot state at each
-sample, but it does not move the robot. To let the script move the robot, fill
-`capture.left_waypoints` or `capture.right_waypoints` with collision-free poses
-and pass `--use-waypoints`:
+Relative motion entries use:
 
-```bash
-uv run flexiv-calib-capture --config configs/calibration.local.yaml --camera left_wrist --samples 25 --use-waypoints
+```yaml
+translation_m: [x, y, z]      # applied in the origin TCP frame
+euler_xyz_deg: [rx, ry, rz]   # relative TCP rotation
 ```
 
-Automatic waypoint capture uses Flexiv RDK 1.9 primitive execution. Review every
-waypoint at low speed before unattended capture.
+Review the generated poses at low speed before unattended capture. `--manual`
+is kept only as a debugging escape hatch.
 
 ## Solve
 
@@ -111,11 +112,11 @@ The external camera example references the left robot base because `--robot left
 
 ## Automatic Validation
 
-Validation is automatic and uses Flexiv RDK to move the robot through
-`validation.left_waypoints` or `validation.right_waypoints`. These validation
-poses should be collision-free and different from the calibration capture poses.
+Validation is automatic and uses the same robot `origin_pose` plus
+`validation.relative_movements`. Keep these relative motions collision-free and
+different from `capture.relative_movements`.
 
-For each waypoint, the validator:
+For each generated validation pose, the validator:
 
 1. commands the robot with RDK primitive motion
 2. captures a RealSense D435 image
@@ -147,7 +148,8 @@ validation:
   max_mean_rotation_error_deg: 2.0
 ```
 
-Use `scripts/validate_all.sh` after filling the validation waypoints.
+Use `scripts/validate_all.sh` after filling the robot origin poses and checking
+the relative validation motions.
 
 ## World/Base Transforms
 

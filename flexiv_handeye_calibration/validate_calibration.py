@@ -14,20 +14,14 @@ import numpy as np
 from .board import detect_target_pose
 from .capture_dataset import _build_robot
 from .config import camera_config, load_config, require_no_todos
+from .pose_generation import generate_tcp_poses
 from .realsense import RealSenseD435
 from .transforms import (
     compose,
     invert_transform,
-    pose_to_transform,
     read_json_transform,
     rotation_angle_rad,
 )
-
-
-def _waypoints(config: dict[str, Any], robot_name: str) -> list[np.ndarray]:
-    key = f"{robot_name}_waypoints"
-    waypoints = config.get("validation", {}).get(key, [])
-    return [pose_to_transform(waypoint[:3], waypoint[3:]) for waypoint in waypoints]
 
 
 def _transform_path(config: dict[str, Any], camera_name: str, robot_name: str, mode: str) -> Path:
@@ -126,9 +120,7 @@ def validate(args: argparse.Namespace) -> Path:
     if robot_name is None:
         raise ValueError("External validation requires --robot")
 
-    waypoints = _waypoints(config, robot_name)
-    if not waypoints:
-        raise ValueError(f"No validation.{robot_name}_waypoints configured")
+    waypoints = generate_tcp_poses(config, "validation", robot_name)
     if args.samples is not None:
         waypoints = waypoints[: args.samples]
 
@@ -137,6 +129,12 @@ def validate(args: argparse.Namespace) -> Path:
     robot = _build_robot(config, robot_name)
     robot.enable()
     robot.wait_until_operational()
+    settle_time_s = args.settle_time_s
+    if settle_time_s is None:
+        settle_time_s = float(config.get("validation", {}).get("settle_time_s", 0.5))
+    max_linear_vel = args.max_linear_vel
+    if max_linear_vel is None:
+        max_linear_vel = float(config.get("validation", {}).get("max_linear_vel", 0.04))
 
     output_dir = Path(args.output_dir or config["validation"]["output_dir"]) / args.camera
     images_dir = output_dir / "images"
@@ -152,9 +150,9 @@ def validate(args: argparse.Namespace) -> Path:
     intrinsics = camera.get_intrinsics()
     try:
         for index, waypoint in enumerate(waypoints):
-            print(f"[{index + 1}/{len(waypoints)}] Moving robot '{robot_name}' to validation waypoint...")
-            robot.move_cartesian_pose(waypoint, max_linear_vel=args.max_linear_vel)
-            time.sleep(args.settle_time_s)
+            print(f"[{index + 1}/{len(waypoints)}] Moving robot '{robot_name}' to generated validation pose...")
+            robot.move_cartesian_pose(waypoint, max_linear_vel=max_linear_vel)
+            time.sleep(settle_time_s)
             color = camera.read_color()
             detection = detect_target_pose(
                 color,
@@ -227,8 +225,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--transform", help="Override camera transform JSON path")
     parser.add_argument("--target-to-tcp", help="Override calibration_target_to_<tcp> transform path for external mode")
     parser.add_argument("--output-dir")
-    parser.add_argument("--settle-time-s", type=float, default=0.5)
-    parser.add_argument("--max-linear-vel", type=float, default=0.04)
+    parser.add_argument("--settle-time-s", type=float)
+    parser.add_argument("--max-linear-vel", type=float)
     parser.add_argument("--fail-on-error", action="store_true")
     parser.add_argument("--allow-todos", action="store_true")
     return parser
@@ -240,4 +238,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

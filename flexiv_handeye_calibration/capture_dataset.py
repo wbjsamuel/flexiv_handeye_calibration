@@ -12,6 +12,7 @@ import numpy as np
 from .board import detect_target_pose
 from .config import camera_config, load_config, require_no_todos, robot_config
 from .flexiv_robot import FlexivRizon4s
+from .pose_generation import generate_tcp_poses
 from .realsense import RealSenseD435
 from .transforms import pose_to_transform
 
@@ -24,12 +25,6 @@ def _build_robot(config: dict, robot_name: str) -> FlexivRizon4s:
         flange_to_tcp_cfg.get("quaternion_xyzw", [0.0, 0.0, 0.0, 1.0]),
     )
     return FlexivRizon4s(robot["serial_number"], flange_to_tcp=flange_to_tcp)
-
-
-def _waypoint_sequence(config: dict, robot_name: str) -> list[np.ndarray]:
-    key = f"{robot_name}_waypoints"
-    waypoints = config.get("capture", {}).get(key, [])
-    return [pose_to_transform(waypoint[:3], waypoint[3:]) for waypoint in waypoints]
 
 
 def capture(args: argparse.Namespace) -> Path:
@@ -50,26 +45,37 @@ def capture(args: argparse.Namespace) -> Path:
     camera.start()
     intrinsics = camera.get_intrinsics()
     samples: list[dict] = []
+    settle_time_s = args.settle_time_s
+    if settle_time_s is None:
+        settle_time_s = float(config.get("capture", {}).get("settle_time_s", 0.5))
+    max_linear_vel = args.max_linear_vel
+    if max_linear_vel is None:
+        max_linear_vel = float(config.get("capture", {}).get("max_linear_vel", 0.04))
     try:
-        if args.use_waypoints:
-            waypoints = _waypoint_sequence(config, robot_name)
-            if not waypoints:
-                raise ValueError(f"No capture.{robot_name}_waypoints configured")
-            robot.enable()
-            robot.wait_until_operational()
-            sample_plan = list(enumerate(waypoints[: args.samples]))
-            print(f"Capturing {len(sample_plan)} waypoint samples for camera '{args.camera}'.")
-        else:
+        if args.manual:
+            if args.samples is None:
+                args.samples = int(config.get("capture", {}).get("min_samples_per_camera", 20))
             sample_plan = [(index, None) for index in range(args.samples)]
             print(f"Capturing {args.samples} manual samples for camera '{args.camera}'. Press Enter per sample.")
+        else:
+            generated_poses = generate_tcp_poses(config, "capture", robot_name)
+            if args.samples is not None:
+                generated_poses = generated_poses[: args.samples]
+            robot.enable()
+            robot.wait_until_operational()
+            sample_plan = list(enumerate(generated_poses))
+            print(
+                f"Capturing {len(sample_plan)} generated relative-motion samples "
+                f"for camera '{args.camera}' and robot '{robot_name}'."
+            )
 
         for index, waypoint in sample_plan:
             if waypoint is None:
                 input(f"[{index + 1}/{args.samples}] Move to a diverse pose with target visible, then press Enter...")
             else:
-                print(f"[{index + 1}/{len(sample_plan)}] Moving robot '{robot_name}' to configured waypoint...")
-                robot.move_cartesian_pose(waypoint, max_linear_vel=args.max_linear_vel)
-            time.sleep(float(args.settle_time_s))
+                print(f"[{index + 1}/{len(sample_plan)}] Moving robot '{robot_name}' to generated pose...")
+                robot.move_cartesian_pose(waypoint, max_linear_vel=max_linear_vel)
+            time.sleep(float(settle_time_s))
             color = camera.read_color()
             detection = detect_target_pose(
                 color,
@@ -117,15 +123,15 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--config", required=True)
     parser.add_argument("--camera", required=True, choices=["left_wrist", "right_wrist", "external"])
     parser.add_argument("--robot", help="Robot used for this capture. Required for external camera.")
-    parser.add_argument("--samples", type=int, default=20)
+    parser.add_argument("--samples", type=int)
     parser.add_argument("--output-dir")
-    parser.add_argument("--settle-time-s", type=float, default=0.5)
+    parser.add_argument("--settle-time-s", type=float)
     parser.add_argument(
-        "--use-waypoints",
+        "--manual",
         action="store_true",
-        help="Command robot motion through Flexiv RDK 1.9 using capture.<robot>_waypoints.",
+        help="Disable generated RDK motion and capture samples after manual Enter prompts.",
     )
-    parser.add_argument("--max-linear-vel", type=float, default=0.05)
+    parser.add_argument("--max-linear-vel", type=float)
     parser.add_argument("--allow-todos", action="store_true")
     return parser
 
